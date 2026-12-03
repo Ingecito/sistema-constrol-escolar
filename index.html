@@ -4,17 +4,29 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sistema de Control Escolar - TecNM</title>
-    <!-- Bootstrap CSS -->
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
 </head>
 <body class="bg-light">
 
-    <div class="container mt-5">
-        <div class="row justify-content-center">
-            <div class="col-md-6">
-                <div class="card shadow">
+    <nav class="navbar navbar-dark bg-dark">
+        <div class="container">
+            <span class="navbar-brand mb-0 h1">SCEI - Control Escolar TecNM</span>
+            <div class="d-flex align-items-center gap-3 text-white">
+                <span id="infoSesion" class="small">Sin sesión iniciada</span>
+                <button class="btn btn-outline-light btn-sm" onclick="cerrarSesion()">Salir / Login</button>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container my-4">
+        <div id="alertaRol" class="alert alert-info d-none" role="alert"></div>
+
+        <!-- Fila 1: 3 Tarjetas principales -->
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="card shadow h-100">
                     <div class="card-header bg-primary text-white">
-                        <h4 class="mb-0">Control Escolar - Inscripción de Alumnos</h4>
+                        <h5 class="mb-0">Inscribir Alumno</h5>
                     </div>
                     <div class="card-body">
                         <form id="formInscripcion">
@@ -26,53 +38,476 @@
                                 <label for="idGrupo" class="form-label">ID del Grupo:</label>
                                 <input type="number" class="form-control" id="idGrupo" required placeholder="Ej. 1">
                             </div>
-                            <button type="submit" class="btn btn-success w-100">Registrar Inscripción</button>
+                            <button type="submit" id="btnInscribir" class="btn btn-success w-100">Registrar Inscripción</button>
                         </form>
-                        
-                        <!-- Caja de Alertas -->
                         <div id="resultadoMensaje" class="mt-3 alert d-none" role="alert"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card shadow h-100">
+                    <div class="card-header bg-dark text-white">
+                        <h5 class="mb-0">Alta de Alumno</h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="formAlumno">
+                            <div class="mb-2">
+                                <label class="form-label">No. de Control:</label>
+                                <input type="text" class="form-control" id="numControl" maxlength="10" required placeholder="Ej. 22040125">
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Nombre(s):</label>
+                                <input type="text" class="form-control" id="nombreAlumno" required placeholder="Ej. Luis">
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Apellido Paterno:</label>
+                                <input type="text" class="form-control" id="apPaterno" required placeholder="Ej. Torres">
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Apellido Materno:</label>
+                                <input type="text" class="form-control" id="apMaterno" placeholder="Ej. Soto">
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Correo:</label>
+                                <input type="email" class="form-control" id="correoAlumno" placeholder="luis@tec.mx">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Semestre (1-13):</label>
+                                <input type="number" class="form-control" id="semestreAlumno" min="1" max="13" required value="3">
+                            </div>
+                            <button type="submit" id="btnAltaAlumno" class="btn btn-primary w-100">Guardar Alumno</button>
+                        </form>
+                        <div id="msgAlumno" class="mt-3 alert d-none" role="alert"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card shadow h-100">
+                    <div class="card-header bg-secondary text-white">
+                        <h5 class="mb-0">Alta de Grupo</h5>
+                    </div>
+                    <div class="card-body">
+                        <form id="formGrupo">
+                            <div class="mb-2">
+                                <label class="form-label">ID Materia:</label>
+                                <input type="number" class="form-control" id="idMateria" required value="1">
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">ID Profesor:</label>
+                                <input type="number" class="form-control" id="idProfesor" required value="1">
+                            </div>
+                            <div class="mb-2">
+                                <label class="form-label">Periodo:</label>
+                                <input type="text" class="form-control" id="periodoGrupo" required value="AGO-DIC 2026">
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label">Capacidad Máxima:</label>
+                                <input type="number" class="form-control" id="capacidadGrupo" min="1" required value="2">
+                            </div>
+                            <button type="submit" id="btnAltaGrupo" class="btn btn-dark w-100">Crear Grupo</button>
+                        </form>
+                        <div id="msgGrupo" class="mt-3 alert d-none" role="alert"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Fila 2: Bloque para Docente -->
+        <div id="bloqueDocente" class="card shadow mt-4">
+            <div class="card-header bg-info text-dark">
+                <h5 class="mb-0">Módulo Docente - Captura de Calificaciones</h5>
+            </div>
+            <div class="card-body">
+                <form id="formCalificaciones" class="row g-3 align-items-end">
+                    <div class="col-md-3">
+                        <label class="form-label">ID Inscripción:</label>
+                        <input type="number" class="form-control" id="idInscripcion" required placeholder="Ej. 1">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Calificación Parcial:</label>
+                        <input type="number" step="0.01" min="0" max="100" class="form-control" id="calParcial" required placeholder="Ej. 85.00">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label">Calificación Final:</label>
+                        <input type="number" step="0.01" min="0" max="100" class="form-control" id="calFinal" required placeholder="Ej. 90.00">
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" id="btnGuardarCalif" class="btn btn-info w-100 fw-bold">Guardar Calificación</button>
+                    </div>
+                </form>
+                <div id="msgCalif" class="mt-3 alert d-none" role="alert"></div>
+            </div>
+        </div>
+
+        <!-- Fila 3: Paneles de Consulta -->
+        <div class="card shadow mt-4">
+            <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h5 class="mb-0">Paneles de Consulta (Catálogos y Registros)</h5>
+                <button class="btn btn-outline-primary btn-sm" onclick="cargarTodosLosPaneles()">Actualizar Listas</button>
+            </div>
+            <div class="card-body">
+                <ul class="nav nav-tabs mb-3" role="tablist">
+                    <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabGrupos" type="button">Grupos</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabMaterias" type="button">Materias</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabAlumnos" type="button">Alumnos</button></li>
+                    <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabDocentes" type="button">Docentes</button></li>
+                </ul>
+
+                <div class="tab-content">
+                    <div class="tab-pane fade show active table-responsive" id="tabGrupos">
+                        <table class="table table-striped table-sm">
+                            <thead><tr><th>ID</th><th>Materia</th><th>Docente</th><th>Periodo</th><th>Inscritos / Cupo</th></tr></thead>
+                            <tbody id="tbodyGrupos"></tbody>
+                        </table>
+                    </div>
+                    <div class="tab-pane fade table-responsive" id="tabMaterias">
+                        <table class="table table-striped table-sm">
+                            <thead><tr><th>ID</th><th>Clave</th><th>Nombre</th><th>Créditos</th></tr></thead>
+                            <tbody id="tbodyMaterias"></tbody>
+                        </table>
+                    </div>
+                    <div class="tab-pane fade table-responsive" id="tabAlumnos">
+                        <table class="table table-striped table-sm">
+                            <thead><tr><th>ID</th><th>No. Control</th><th>Nombre Completo</th><th>Semestre</th><th>Estado</th></tr></thead>
+                            <tbody id="tbodyAlumnos"></tbody>
+                        </table>
+                    </div>
+                    <div class="tab-pane fade table-responsive" id="tabDocentes">
+                        <table class="table table-striped table-sm">
+                            <thead><tr><th>ID</th><th>No. Empleado</th><th>Nombre</th><th>Departamento</th></tr></thead>
+                            <tbody id="tbodyDocentes"></tbody>
+                        </table>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Script para conectar con el Backend -->
+    <!-- Fila 1B: Alta de Profesor y Alta de Materia -->
+<div class="row g-4 mt-1">
+    <div class="col-md-6">
+        <div class="card shadow h-100">
+            <div class="card-header bg-warning text-dark">
+                <h5 class="mb-0">Alta de Profesor</h5>
+            </div>
+            <div class="card-body">
+                <form id="formProfesor">
+                    <div class="mb-2">
+                        <label class="form-label">No. de Empleado:</label>
+                        <input type="text" class="form-control" id="numEmpleado" maxlength="10" required placeholder="Ej. P002">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Nombre(s):</label>
+                        <input type="text" class="form-control" id="nombreProfesor" required placeholder="Ej. Ing. Roberto">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Apellidos:</label>
+                        <input type="text" class="form-control" id="apellidosProfesor" required placeholder="Ej. Ramírez Díaz">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Departamento:</label>
+                        <input type="text" class="form-control" id="deptoProfesor" placeholder="Ej. Sistemas y Computación">
+                    </div>
+                    <button type="submit" id="btnAltaProfesor" class="btn btn-warning w-100 fw-bold">Guardar Profesor</button>
+                </form>
+                <div id="msgProfesor" class="mt-3 alert d-none" role="alert"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6">
+        <div class="card shadow h-100">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">Alta de Materia</h5>
+            </div>
+            <div class="card-body">
+                <form id="formMateria">
+                    <div class="mb-2">
+                        <label class="form-label">Clave de Materia:</label>
+                        <input type="text" class="form-control" id="claveMateria" maxlength="10" required placeholder="Ej. SCD-1015">
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label">Nombre de la Materia:</label>
+                        <input type="text" class="form-control" id="nombreMateria" required placeholder="Ej. Lenguajes y Autómatas I">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Créditos:</label>
+                        <input type="number" class="form-control" id="creditosMateria" min="1" max="10" required value="5">
+                    </div>
+                    <button type="submit" id="btnAltaMateria" class="btn btn-success w-100">Guardar Materia</button>
+                </form>
+                <div id="msgMateria" class="mt-3 alert d-none" role="alert"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
     <script>
-        document.getElementById('formInscripcion').addEventListener('submit', async function(e) {
+        const API = 'http://localhost:3000';
+        const usuarioActivo = sessionStorage.getItem('usuario');
+        const rolActivo = sessionStorage.getItem('rol');
+
+        const infoSesion = document.getElementById('infoSesion');
+        const alertaRol = document.getElementById('alertaRol');
+        const btnInscribir = document.getElementById('btnInscribir');
+        const btnAltaAlumno = document.getElementById('btnAltaAlumno');
+        const btnAltaGrupo = document.getElementById('btnAltaGrupo');
+        const btnGuardarCalif = document.getElementById('btnGuardarCalif');
+        const btnAltaProfesor = document.getElementById('btnAltaProfesor');
+        const btnAltaMateria = document.getElementById('btnAltaMateria');
+
+        function aplicarPermisosPorRol() {
+            if (!usuarioActivo || !rolActivo) {
+                infoSesion.textContent = 'Invitado (sin login)';
+                alertaRol.classList.remove('d-none', 'alert-info', 'alert-warning');
+                alertaRol.classList.add('alert-warning');
+                alertaRol.innerHTML = 'No has iniciado sesión. Puedes ir a <a href="login.html" class="alert-link">login.html</a> para probar por rol.';
+                return;
+            }
+
+            infoSesion.textContent = `Usuario: ${usuarioActivo} | Rol: ${rolActivo}`;
+            alertaRol.classList.remove('d-none', 'alert-info', 'alert-warning');
+
+            if (rolActivo === 'ADMIN') {
+                alertaRol.classList.add('alert-info');
+                alertaRol.textContent = 'Modo Administrador: acceso completo a inscripciones, altas, calificaciones y consultas.';
+                btnInscribir.disabled = btnAltaAlumno.disabled = btnAltaGrupo.disabled = btnGuardarCalif.disabled = false;
+            } else if (rolActivo === 'DOCENTE') {
+                alertaRol.classList.add('alert-info');
+                alertaRol.textContent = 'Modo Docente: captura de calificaciones y consulta académica habilitadas.';
+                btnGuardarCalif.disabled = false;
+                btnAltaAlumno.disabled = btnAltaGrupo.disabled = true;
+            } else if (rolActivo === 'ALUMNO') {
+                alertaRol.classList.add('alert-warning');
+                alertaRol.textContent = 'Modo Alumno: las acciones de registro y captura están restringidas; consulta habilitada.';
+            if (btnInscribir) btnInscribir.disabled = true;
+            if (btnAltaAlumno) btnAltaAlumno.disabled = true;
+            if (btnAltaGrupo) btnAltaGrupo.disabled = true;
+            if (btnAltaProfesor) btnAltaProfesor.disabled = true;
+            if (btnAltaMateria) btnAltaMateria.disabled = true;
+            if (btnGuardarCalif) btnGuardarCalif.disabled = true;
+            }
+        }
+
+        function cerrarSesion() {
+            sessionStorage.removeItem('usuario');
+            sessionStorage.removeItem('rol');
+            window.location.href = 'login.html';
+        }
+
+        function mostrarAlerta(el, ok, texto) {
+            el.classList.remove('d-none', 'alert-success', 'alert-danger');
+            el.classList.add(ok ? 'alert-success' : 'alert-danger');
+            el.textContent = texto;
+        }
+
+        async function cargarTodosLosPaneles() {
+            try {
+                const [rGrupos, rMaterias, rAlumnos, rDocentes] = await Promise.all([
+                    fetch(`${API}/api/grupos`),
+                    fetch(`${API}/api/materias`),
+                    fetch(`${API}/api/alumnos`),
+                    fetch(`${API}/api/docentes`)
+                ]);
+
+                const grupos = await rGrupos.json();
+                const materias = await rMaterias.json();
+                const alumnos = await rAlumnos.json();
+                const docentes = await rDocentes.json();
+
+                document.getElementById('tbodyGrupos').innerHTML = grupos.map(g => `
+                    <tr>
+                        <td>${g.id_grupo}</td>
+                        <td>${g.clave_materia} - ${g.nombre_materia}</td>
+                        <td>${g.docente}</td>
+                        <td>${g.periodo}</td>
+                        <td>${g.alumnos_inscritos} / ${g.capacidad_maxima}</td>
+                    </tr>
+                `).join('') || '<tr><td colspan="5">Sin grupos registrados</td></tr>';
+
+                document.getElementById('tbodyMaterias').innerHTML = materias.map(m => `
+                    <tr>
+                        <td>${m.id_materia}</td>
+                        <td>${m.clave_materia}</td>
+                        <td>${m.nombre_materia}</td>
+                        <td>${m.creditos}</td>
+                    </tr>
+                `).join('') || '<tr><td colspan="4">Sin materias registradas</td></tr>';
+
+                document.getElementById('tbodyAlumnos').innerHTML = alumnos.map(a => `
+                    <tr>
+                        <td>${a.id_alumno}</td>
+                        <td>${a.numero_control}</td>
+                        <td>${a.nombre} ${a.apellido_paterno} ${a.apellido_materno || ''}</td>
+                        <td>${a.semestre_actual}</td>
+                        <td>${a.estado}</td>
+                    </tr>
+                `).join('') || '<tr><td colspan="5">Sin alumnos registrados</td></tr>';
+
+                document.getElementById('tbodyDocentes').innerHTML = docentes.map(d => `
+                    <tr>
+                        <td>${d.id_profesor}</td>
+                        <td>${d.numero_empleado}</td>
+                        <td>${d.nombre} ${d.apellidos}</td>
+                        <td>${d.departamento || '-'}</td>
+                    </tr>
+                `).join('') || '<tr><td colspan="4">Sin docentes registrados</td></tr>';
+            } catch (err) {
+                console.error('Error al cargar paneles:', err);
+            }
+        }
+
+        document.getElementById('formInscripcion').addEventListener('submit', async function (e) {
             e.preventDefault();
-            
-            const idAlumno = document.getElementById('idAlumno').value;
-            const idGrupo = document.getElementById('idGrupo').value;
             const alerta = document.getElementById('resultadoMensaje');
-
-           try {
-    // Petición al servidor backend local en el puerto 3000
-    const respuesta = await fetch('http://localhost:3000/api/inscribir', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-            idAlumno: parseInt(idAlumno), 
-            idGrupo: parseInt(idGrupo) 
-        })
-    });
-
-    const data = await respuesta.json();
-    
-    alerta.classList.remove('d-none', 'alert-danger', 'alert-success');
-    if (respuesta.ok) {
-        alerta.classList.add('alert-success');
-        alerta.textContent = data.mensaje;
-    } else {
-        alerta.classList.add('alert-danger');
-        alerta.textContent = data.error || 'Error al procesar la inscripción.';
-    }
-} catch (error) {
-    alerta.classList.remove('d-none', 'alert-success');
-    alerta.classList.add('alert-danger');
-    alerta.textContent = 'No se pudo conectar con el servidor backend.';
-}
+            try {
+                const resp = await fetch(`${API}/api/inscribir`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        idAlumno: parseInt(document.getElementById('idAlumno').value, 10),
+                        idGrupo: parseInt(document.getElementById('idGrupo').value, 10)
+                    })
+                });
+                const data = await resp.json();
+                mostrarAlerta(alerta, resp.ok, resp.ok ? data.mensaje : (data.error || 'Error en inscripción.'));
+                if (resp.ok) cargarTodosLosPaneles();
+            } catch {
+                mostrarAlerta(alerta, false, 'Error de conexión con el servidor.');
+            }
         });
+
+        document.getElementById('formAlumno').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const alerta = document.getElementById('msgAlumno');
+            try {
+                const resp = await fetch(`${API}/api/alumnos`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        numero_control: document.getElementById('numControl').value,
+                        nombre: document.getElementById('nombreAlumno').value,
+                        apellido_paterno: document.getElementById('apPaterno').value,
+                        apellido_materno: document.getElementById('apMaterno').value,
+                        correo: document.getElementById('correoAlumno').value,
+                        semestre_actual: document.getElementById('semestreAlumno').value
+                    })
+                });
+                const data = await resp.json();
+                mostrarAlerta(alerta, resp.ok, resp.ok ? data.mensaje : (data.error || 'Error al guardar alumno.'));
+                if (resp.ok) {
+                    document.getElementById('idAlumno').value = data.id_alumno;
+                    e.target.reset();
+                    cargarTodosLosPaneles();
+                }
+            } catch {
+                mostrarAlerta(alerta, false, 'Error de conexión con el servidor.');
+            }
+        });
+
+        document.getElementById('formGrupo').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const alerta = document.getElementById('msgGrupo');
+            try {
+                const resp = await fetch(`${API}/api/grupos`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        id_materia: document.getElementById('idMateria').value,
+                        id_profesor: document.getElementById('idProfesor').value,
+                        periodo: document.getElementById('periodoGrupo').value,
+                        capacidad_maxima: document.getElementById('capacidadGrupo').value
+                    })
+                });
+                const data = await resp.json();
+                mostrarAlerta(alerta, resp.ok, resp.ok ? data.mensaje : (data.error || 'Error al crear grupo.'));
+                if (resp.ok) {
+                    document.getElementById('idGrupo').value = data.id_grupo;
+                    e.target.reset();
+                    cargarTodosLosPaneles();
+                }
+            } catch {
+                mostrarAlerta(alerta, false, 'Error de conexión con el servidor.');
+            }
+        });
+
+        document.getElementById('formCalificaciones').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const alerta = document.getElementById('msgCalif');
+            try {
+                const resp = await fetch(`${API}/api/calificaciones`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        id_inscripcion: document.getElementById('idInscripcion').value,
+                        calificacion_parcial: document.getElementById('calParcial').value,
+                        calificacion_final: document.getElementById('calFinal').value
+                    })
+                });
+                const data = await resp.json();
+                mostrarAlerta(alerta, resp.ok, resp.ok ? data.mensaje : (data.error || 'Error al guardar calificación.'));
+            } catch {
+                mostrarAlerta(alerta, false, 'Error de conexión con el servidor.');
+            }
+        });
+
+
+        document.getElementById('formProfesor').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const alerta = document.getElementById('msgProfesor');
+        try {
+            const resp = await fetch(`${API}/api/docentes`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                numero_empleado: document.getElementById('numEmpleado').value,
+                nombre: document.getElementById('nombreProfesor').value,
+                apellidos: document.getElementById('apellidosProfesor').value,
+                departamento: document.getElementById('deptoProfesor').value
+            })
+        });
+            const data = await resp.json();
+            mostrarAlerta(alerta, resp.ok, resp.ok ? data.mensaje : (data.error || 'Error al guardar profesor.'));
+            if (resp.ok) {
+            document.getElementById('idProfesor').value = data.id_profesor;
+            e.target.reset();
+            cargarTodosLosPaneles();
+        }
+    } catch {
+        mostrarAlerta(alerta, false, 'Error de conexión con el servidor.');
+    }
+});
+
+            document.getElementById('formMateria').addEventListener('submit', async function (e) {
+            e.preventDefault();
+            const alerta = document.getElementById('msgMateria');
+        try {
+            const resp = await fetch(`${API}/api/materias`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                clave_materia: document.getElementById('claveMateria').value,
+                nombre_materia: document.getElementById('nombreMateria').value,
+                creditos: document.getElementById('creditosMateria').value
+            })
+        });
+            const data = await resp.json();
+            mostrarAlerta(alerta, resp.ok, resp.ok ? data.mensaje : (data.error || 'Error al guardar materia.'));
+            if (resp.ok) {
+            document.getElementById('idMateria').value = data.id_materia;
+            e.target.reset();
+            cargarTodosLosPaneles();
+        }
+    } catch {
+        mostrarAlerta(alerta, false, 'Error de conexión con el servidor.');
+    }
+});
+     aplicarPermisosPorRol();
+        cargarTodosLosPaneles();
     </script>
+
 </body>
 </html>

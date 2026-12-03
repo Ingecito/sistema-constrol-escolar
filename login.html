@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Control Escolar TecNM</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+    <div class="container mt-5">
+        <div class="row justify-content-center">
+            <div class="col-md-5">
+                <div class="card shadow">
+                    <div class="card-header bg-dark text-white text-center">
+                        <h4 class="mb-0">Acceso al Sistema - SCEI</h4>
+                        <small>Unidad 3: Seguridad y Roles</small>
+                    </div>
+                    <div class="card-body">
+                        <form id="formLogin">
+                            <div class="mb-3">
+                                <label for="usuario" class="form-label">Usuario o No. de Control:</label>
+                                <input type="text" class="form-control" id="usuario" required placeholder="Ej. admin, docente1 o 22040123">
+                            </div>
+                            <div class="mb-3">
+                                <label for="password" class="form-label">Contraseña:</label>
+                                <input type="password" class="form-control" id="password" required placeholder="Ingresa tu contraseña">
+                            </div>
+                            <button type="submit" class="btn btn-primary w-100">Iniciar Sesión</button>
+                        </form>
+
+                        <div id="mensajeLogin" class="mt-3 alert d-none" role="alert"></div>
+
+                        <hr>
+                        <small class="text-muted d-block">
+                            <strong>Usuarios de prueba:</strong><br>
+                            Admin: <code>admin</code> / <code>admin123</code><br>
+                            Docente: <code>docente1</code> / <code>doc123</code><br>
+                            Alumno: <code>22040123</code> / <code>alu123</code>
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('formLogin').addEventListener('submit', async function (e) {
+            e.preventDefault();
+
+            const usuario = document.getElementById('usuario').value.trim();
+            const password = document.getElementById('password').value;
+            const alerta = document.getElementById('mensajeLogin');
+
+            try {
+                const resp = await fetch('http://localhost:3000/api/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ usuario, password })
+                });
+
+                const data = await resp.json();
+                alerta.classList.remove('d-none', 'alert-success', 'alert-danger');
+
+                if (resp.ok) {
+                    sessionStorage.setItem('usuario', data.usuario);
+                    sessionStorage.setItem('rol', data.rol);
+
+                    alerta.classList.add('alert-success');
+                    alerta.textContent = `Bienvenido ${data.usuario} (Rol: ${data.rol}). Redirigiendo...`;
+
+                    setTimeout(() => {
+                        window.location.href = 'index.html';
+                    }, 900);
+                } else {
+                    alerta.classList.add('alert-danger');
+                    alerta.textContent = data.error || 'No se pudo iniciar sesión.';
+                }
+            } catch (err) {
+                alerta.classList.remove('d-none', 'alert-success');
+                alerta.classList.add('alert-danger');
+                alerta.textContent = 'No se pudo conectar con el servidor en el puerto 3000.';
+            }
+        });
+    </script>
+</body>
+</html>
