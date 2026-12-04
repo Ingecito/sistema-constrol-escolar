@@ -215,6 +215,89 @@ app.put('/api/calificaciones', async (req, res) => {
     }
 });
 
+// Alta de profesor desde la interfaz web
+app.post('/api/docentes', async (req, res) => {
+    const { numero_empleado, nombre, apellidos, departamento } = req.body;
+
+    if (!numero_empleado || !nombre || !apellidos) {
+        return res.status(400).json({ error: 'Completa número de empleado, nombre y apellidos.' });
+    }
+
+    try {
+        const [result] = await pool.query(
+            `INSERT INTO profesor (numero_empleado, nombre, apellidos, departamento)
+             VALUES (?, ?, ?, ?)`,
+            [
+                numero_empleado.trim(),
+                nombre.trim(),
+                apellidos.trim(),
+                departamento ? departamento.trim() : null
+            ]
+        );
+
+        res.json({
+            mensaje: `Profesor registrado con ID: ${result.insertId}`,
+            id_profesor: result.insertId
+        });
+    } catch (error) {
+        console.error('Error al registrar profesor:', error);
+        res.status(400).json({ error: 'Error al registrar profesor: ' + error.message });
+    }
+});
+
+// Alta de materia desde la interfaz web
+app.post('/api/materias', async (req, res) => {
+    const { clave_materia, nombre_materia, creditos } = req.body;
+
+    if (!clave_materia || !nombre_materia || !creditos) {
+        return res.status(400).json({ error: 'Completa clave, nombre de la materia y créditos.' });
+    }
+
+    try {
+        const [result] = await pool.query(
+            `INSERT INTO materia (clave_materia, nombre_materia, creditos)
+             VALUES (?, ?, ?)`,
+            [clave_materia.trim(), nombre_materia.trim(), parseInt(creditos, 10)]
+        );
+
+        res.json({
+            mensaje: `Materia registrada con ID: ${result.insertId}`,
+            id_materia: result.insertId
+        });
+    } catch (error) {
+        console.error('Error al registrar materia:', error);
+        res.status(400).json({ error: 'Error al registrar materia: ' + error.message });
+    }
+});
+
+// Inscripción transaccional con START TRANSACTION / FOR UPDATE / COMMIT / ROLLBACK
+app.post('/api/inscribir-tx', async (req, res) => {
+    const idAlumno = req.body.idAlumno ?? req.body.id_alumno;
+    const idGrupo = req.body.idGrupo ?? req.body.id_grupo;
+
+    if (!idAlumno || !idGrupo) {
+        return res.status(400).json({ error: 'Faltan datos requeridos (idAlumno o idGrupo).' });
+    }
+
+    try {
+        await pool.query('CALL sp_inscribir_alumno_tx(?, ?, @mensaje_tx)', [
+            parseInt(idAlumno, 10),
+            parseInt(idGrupo, 10)
+        ]);
+        const [rows] = await pool.query('SELECT @mensaje_tx AS mensaje');
+        const mensajeBD = rows[0].mensaje;
+
+        if (mensajeBD.startsWith('Error')) {
+            return res.status(400).json({ error: mensajeBD });
+        }
+
+        res.json({ mensaje: mensajeBD });
+    } catch (error) {
+        console.error('Error en inscripción transaccional:', error);
+        res.status(500).json({ error: 'Error en la transacción de base de datos: ' + error.message });
+    }
+});
+
 // Iniciar el servidor en el puerto 3000 escuchando en todas las interfaces locales
 const PORT = 3000;
 app.listen(PORT, '0.0.0.0', () => {
