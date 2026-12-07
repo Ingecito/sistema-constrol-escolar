@@ -1,6 +1,7 @@
 const express = require('express');
 const mysql = require('mysql2/promise');
 const cors = require('cors');
+const path = require('path');
 
 const app = express();
 app.use(express.json());
@@ -296,6 +297,41 @@ app.post('/api/inscribir-tx', async (req, res) => {
         console.error('Error en inscripción transaccional:', error);
         res.status(500).json({ error: 'Error en la transacción de base de datos: ' + error.message });
     }
+});
+
+app.get('/api/bitacora', async (req, res) => {
+    try {
+        const [rows] = await pool.query(`
+            SELECT
+                b.id_bitacora,
+                b.id_inscripcion,
+                a.numero_control,
+                CONCAT(a.nombre, ' ', a.apellido_paterno) AS alumno,
+                m.clave_materia,
+                m.nombre_materia,
+                b.calificacion_anterior,
+                b.calificacion_nueva,
+                b.fecha_modificacion,
+                b.usuario_bd
+            FROM \`bitácora_calificaciones\` b
+            LEFT JOIN inscripcion i ON b.id_inscripcion = i.id_inscripcion
+            LEFT JOIN alumno a ON i.id_alumno = a.id_alumno
+            LEFT JOIN grupo g ON i.id_grupo = g.id_grupo
+            LEFT JOIN materia m ON g.id_materia = m.id_materia
+            ORDER BY b.id_bitacora DESC
+            LIMIT 30
+        `);
+        res.json(rows);
+    } catch (error) {
+        console.error('Error al consultar bitácora:', error);
+        res.status(500).json({ error: 'No se pudo consultar la bitácora de calificaciones.' });
+    }
+});
+
+app.use(express.static(__dirname));
+
+app.get('/index.html', (req, res) => {
+    res.sendFile(path.join(__dirname, 'index.html'));
 });
 
 // Iniciar el servidor en el puerto 3000 escuchando en todas las interfaces locales

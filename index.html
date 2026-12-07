@@ -245,6 +245,35 @@
             </div>
         </div>
     </div>
+
+    <div class="card shadow mt-4">
+    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">Bitácora de Calificaciones (Auditoría)</h5>
+        <button type="button" id="btnRefrescarBitacora" class="btn btn-sm btn-outline-light">Actualizar</button>
+    </div>
+    <div class="card-body table-responsive">
+        <table class="table table-sm table-striped align-middle mb-0">
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Inscripción</th>
+                    <th>Alumno</th>
+                    <th>Materia</th>
+                    <th>Anterior</th>
+                    <th>Nueva</th>
+                    <th>Usuario BD</th>
+                    <th>Fecha</th>
+                </tr>
+            </thead>
+            <tbody id="tablaBitacora">
+                <tr>
+                    <td colspan="8" class="text-center text-muted">Sin registros cargados.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+    </div>
+
 </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
@@ -538,8 +567,50 @@
         }
     });
 
+async function cargarBitacora() {
+    const tbody = document.getElementById('tablaBitacora');
+    if (!tbody) return;
+
+    try {
+        const resp = await fetch(`${API}/api/bitacora`);
+        const registros = await resp.json();
+
+        if (!resp.ok) {
+            tbody.innerHTML = `<tr><td colspan="8" class="text-danger text-center">${registros.error || 'Error al cargar bitácora.'}</td></tr>`;
+            return;
+        }
+
+        if (!registros.length) {
+            tbody.innerHTML = `<tr><td colspan="8" class="text-muted text-center">Aún no hay cambios de calificación registrados.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = registros.map(r => `
+            <tr>
+                <td>${r.id_bitacora}</td>
+                <td>${r.id_inscripcion ?? '-'}</td>
+                <td>${r.alumno ? `${r.numero_control ?? ''} - ${r.alumno}` : '-'}</td>
+                <td>${r.nombre_materia ? `${r.clave_materia ?? ''} (${r.nombre_materia})` : '-'}</td>
+                <td>${r.calificacion_anterior}</td>
+                <td><strong>${r.calificacion_nueva}</strong></td>
+                <td><code>${r.usuario_bd ?? ''}</code></td>
+                <td>${r.fecha_modificacion ? new Date(r.fecha_modificacion).toLocaleString() : '-'}</td>
+            </tr>
+        `).join('');
+    } catch {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-danger text-center">Error de conexión al cargar la bitácora.</td></tr>`;
+    }
+}
+
+const btnRefrescarBitacora = document.getElementById('btnRefrescarBitacora');
+if (btnRefrescarBitacora) {
+    btnRefrescarBitacora.addEventListener('click', cargarBitacora);
+}
+
+
         aplicarPermisosPorRol();
         cargarTodosLosPaneles();
+        cargarBitacora();
     </script>
 
 </body>
