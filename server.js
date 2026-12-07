@@ -8,16 +8,54 @@ app.use(express.json());
 app.use(cors());
 app.use(express.static(__dirname));
 
-// Configuración de la conexión a MariaDB (ajusta la contraseña si es necesario)
-const pool = mysql.createPool({
-    host: 'localhost',
-    user: 'root',
-    password: 'jaret2420',
-    database: 'control_escolar_tecnm',
-    waitForConnections: true,
-    connectionLimit: 10,
-    queueLimit: 0
+
+// Pools de conexión reales por rol en MariaDB
+const poolsPorRol = {
+    admin: mysql.createPool({
+        host: 'localhost',
+        user: 'scei_admin',
+        password: 'AdminPass123!',
+        database: 'control_escolar_tecnm',
+        waitForConnections: true,
+        connectionLimit: 5
+    }),
+    docente: mysql.createPool({
+        host: 'localhost',
+        user: 'scei_docente',
+        password: 'DocentePass123!',
+        database: 'control_escolar_tecnm',
+        waitForConnections: true,
+        connectionLimit: 5
+    }),
+    alumno: mysql.createPool({
+        host: 'localhost',
+        user: 'scei_alumno',
+        password: 'AlumnoPass123!',
+        database: 'control_escolar_tecnm',
+        waitForConnections: true,
+        connectionLimit: 5
+    })
+};
+
+// Lee el rol enviado desde index.html en x-rol-usuario y asigna el pool en req.db
+app.use('/api', (req, res, next) => {
+    const rolHeader = (req.headers['x-rol-usuario'] || 'admin').toLowerCase();
+    req.rolUsuario = poolsPorRol[rolHeader] ? rolHeader : 'alumno';
+    req.db = poolsPorRol[req.rolUsuario];
+    next();
 });
+
+// Bloquea con 403 si el rol actual no está permitido en esa ruta
+function requerirRoles(...rolesPermitidos) {
+    return (req, res, next) => {
+        if (!rolesPermitidos.includes(req.rolUsuario)) {
+            return res.status(403).json({
+                error: `Acceso denegado (403): el rol '${req.rolUsuario}' no tiene permiso para esta operación.`
+            });
+        }
+        next();
+    };
+}
 
 // Ruta API para recibir la petición de inscripción desde el Frontend
 app.post('/api/inscribir', async (req, res) => {
@@ -29,8 +67,8 @@ app.post('/api/inscribir', async (req, res) => {
 
     try {
         // Llamada al Procedimiento Almacenado de la Unidad 2
-        await pool.query('CALL sp_inscribir_alumno(?, ?, @mensaje)', [idAlumno, idGrupo]);
-        const [resultMensaje] = await pool.query('SELECT @mensaje AS mensaje');
+        await req.db.query('CALL sp_inscribir_alumno(?, ?, @mensaje)', [idAlumno, idGrupo]);
+        const [resultMensaje] = await req.db.query('SELECT @mensaje AS mensaje');
         
         const mensajeBD = resultMensaje[0].mensaje;
 
@@ -54,7 +92,7 @@ app.post('/api/login', async (req, res) => {
     }
 
     try {
-        const [rows] = await pool.query(
+        const [rows] = await poolsPorRol.admin.query(
             'SELECT id_usuario, usuario, rol FROM usuarios_sistema WHERE usuario = ? AND password = ?',
             [usuario, password]
         );
@@ -83,7 +121,7 @@ app.post('/api/alumnos', async (req, res) => {
     }
 
     try {
-        const [result] = await pool.query(
+        const [result] = await req.db.query(
             `INSERT INTO alumno (numero_control, nombre, apellido_paterno, apellido_materno, correo, semestre_actual)
              VALUES (?, ?, ?, ?, ?, ?)`,
             [
@@ -116,7 +154,7 @@ app.post('/api/grupos', async (req, res) => {
 
     try {
         const cap = capacidad_maxima ? parseInt(capacidad_maxima, 10) : 35;
-        const [result] = await pool.query(
+        const [result] = await req.db.query(
             `INSERT INTO grupo (id_materia, id_profesor, periodo, capacidad_maxima, alumnos_inscritos)
              VALUES (?, ?, ?, ?, 0)`,
             [parseInt(id_materia, 10), parseInt(id_profesor, 10), periodo.trim(), cap]
@@ -135,7 +173,7 @@ app.post('/api/grupos', async (req, res) => {
 // Consultas de catálogo y registros (Paneles de Consulta)
 app.get('/api/grupos', async (req, res) => {
     try {
-        const [rows] = await pool.query(`
+        const [rows] = await req.db.query(`
             SELECT g.id_grupo, m.clave_materia, m.nombre_materia,
                    CONCAT(p.nombre, ' ', p.apellidos) AS docente,
                    g.periodo, g.alumnos_inscritos, g.capacidad_maxima
@@ -152,7 +190,7 @@ app.get('/api/grupos', async (req, res) => {
 
 app.get('/api/materias', async (req, res) => {
     try {
-        const [rows] = await pool.query(`
+        const [rows] = await req.db.query(`
             SELECT id_materia, clave_materia, nombre_materia, creditos
             FROM materia
             ORDER BY id_materia ASC
@@ -165,7 +203,7 @@ app.get('/api/materias', async (req, res) => {
 
 app.get('/api/alumnos', async (req, res) => {
     try {
-        const [rows] = await pool.query(`
+        const [rows] = await req.db.query(`
             SELECT id_alumno, numero_control, nombre, apellido_paterno, apellido_materno,
                    correo, semestre_actual, estado
             FROM alumno
@@ -179,7 +217,7 @@ app.get('/api/alumnos', async (req, res) => {
 
 app.get('/api/docentes', async (req, res) => {
     try {
-        const [rows] = await pool.query(`
+        const [rows] = await req.db.query(`
             SELECT id_profesor, numero_empleado, nombre, apellidos, departamento
             FROM profesor
             ORDER BY id_profesor ASC
@@ -199,7 +237,7 @@ app.put('/api/calificaciones', async (req, res) => {
     }
 
     try {
-        const [result] = await pool.query(
+        const [result] = await req.db.query(
             `UPDATE inscripcion
              SET calificacion_parcial = ?, calificacion_final = ?
              WHERE id_inscripcion = ?`,
@@ -225,7 +263,7 @@ app.post('/api/docentes', async (req, res) => {
     }
 
     try {
-        const [result] = await pool.query(
+        const [result] = await req.db.query(
             `INSERT INTO profesor (numero_empleado, nombre, apellidos, departamento)
              VALUES (?, ?, ?, ?)`,
             [
@@ -255,7 +293,7 @@ app.post('/api/materias', async (req, res) => {
     }
 
     try {
-        const [result] = await pool.query(
+        const [result] = await req.db.query(
             `INSERT INTO materia (clave_materia, nombre_materia, creditos)
              VALUES (?, ?, ?)`,
             [clave_materia.trim(), nombre_materia.trim(), parseInt(creditos, 10)]
@@ -281,11 +319,11 @@ app.post('/api/inscribir-tx', async (req, res) => {
     }
 
     try {
-        await pool.query('CALL sp_inscribir_alumno_tx(?, ?, @mensaje_tx)', [
+        await req.db.query('CALL sp_inscribir_alumno_tx(?, ?, @mensaje_tx)', [
             parseInt(idAlumno, 10),
             parseInt(idGrupo, 10)
         ]);
-        const [rows] = await pool.query('SELECT @mensaje_tx AS mensaje');
+        const [rows] = await req.db.query('SELECT @mensaje_tx AS mensaje');
         const mensajeBD = rows[0].mensaje;
 
         if (mensajeBD.startsWith('Error')) {
@@ -301,7 +339,7 @@ app.post('/api/inscribir-tx', async (req, res) => {
 
 app.get('/api/bitacora', async (req, res) => {
     try {
-        const [rows] = await pool.query(`
+        const [rows] = await req.db.query(`
             SELECT
                 b.id_bitacora,
                 b.id_inscripcion,

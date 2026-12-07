@@ -274,6 +274,18 @@
     </div>
     </div>
 
+    <div class="alert alert-secondary d-flex justify-content-between align-items-center mb-4">
+    <div>
+        <strong>Perfil Activo (BD MariaDB):</strong>
+        <span id="etiquetaUsuarioBD" class="badge bg-primary ms-2">scei_admin@localhost</span>
+    </div>
+    <select id="selectorRol" class="form-select w-auto">
+        <option value="admin" selected>Administrador (scei_admin)</option>
+        <option value="docente">Docente (scei_docente)</option>
+        <option value="alumno">Alumno (scei_alumno)</option>
+    </select>
+</div>
+
 </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
@@ -395,24 +407,24 @@
         }
 
         document.getElementById('formInscripcion').addEventListener('submit', async function (e) {
-            e.preventDefault();
-            const alerta = document.getElementById('resultadoMensaje');
-            try {
-                const resp = await fetch(`${API}/api/inscribir`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        idAlumno: parseInt(document.getElementById('idAlumno').value, 10),
-                        idGrupo: parseInt(document.getElementById('idGrupo').value, 10)
-                    })
-                });
-                const data = await resp.json();
-                mostrarAlerta(alerta, resp.ok, resp.ok ? data.mensaje : (data.error || 'Error en inscripción.'));
-                if (resp.ok) cargarTodosLosPaneles();
-            } catch {
-                mostrarAlerta(alerta, false, 'Error de conexión con el servidor.');
-            }
+    e.preventDefault();
+    const alerta = document.getElementById('resultadoMensaje');
+    try {
+        const resp = await fetch(`${API}/api/inscribir`, {
+            method: 'POST',
+            headers: headersConRol(),
+            body: JSON.stringify({
+                idAlumno: parseInt(document.getElementById('idAlumno').value, 10),
+                idGrupo: parseInt(document.getElementById('idGrupo').value, 10)
+            })
         });
+        const data = await resp.json();
+        mostrarAlerta(alerta, resp.ok, resp.ok ? data.mensaje : (data.error || 'Error en inscripción.'));
+        if (resp.ok) cargarTodosLosPaneles();
+    } catch {
+        mostrarAlerta(alerta, false, 'Error de conexión con el servidor.');
+    }
+});
 
         document.getElementById('formAlumno').addEventListener('submit', async function (e) {
             e.preventDefault();
@@ -602,16 +614,96 @@ async function cargarBitacora() {
     }
 }
 
+const selectorRol = document.getElementById('selectorRol');
+const etiquetaUsuarioBD = document.getElementById('etiquetaUsuarioBD');
+
+
+const usuariosPorRol = {
+    admin: 'scei_admin@localhost',
+    docente: 'scei_docente@localhost',
+    alumno: 'scei_alumno@localhost'
+};
+
+function obtenerRolActual() {
+    return selectorRol ? selectorRol.value : 'admin';
+}
+
+function actualizarEtiquetaRol() {
+    const rol = obtenerRolActual();
+    if (etiquetaUsuarioBD) {
+        etiquetaUsuarioBD.textContent = usuariosPorRol[rol] || 'scei_admin@localhost';
+    }
+}
+
+function headersConRol(extraHeaders = {}) {
+    return {
+        'Content-Type': 'application/json',
+        'x-rol-usuario': obtenerRolActual(),
+        ...extraHeaders
+    };
+}
+
+if (selectorRol) {
+    actualizarEtiquetaRol();
+    selectorRol.addEventListener('change', () => {
+        actualizarEtiquetaRol();
+        if (typeof cargarTodosLosPaneles === 'function') {
+            cargarTodosLosPaneles();
+        } else if (typeof cargarBitacora === 'function') {
+            cargarBitacora();
+        }
+    });
+}
+
+// Lee el header enviado por headersConRol() y asigna el pool correspondiente
+app.use('/api', (req, res, next) => {
+    const rolHeader = (req.headers['x-rol-usuario'] || 'admin').toLowerCase();
+    req.rolUsuario = poolsPorRol[rolHeader] ? rolHeader : 'alumno';
+    req.db = poolsPorRol[req.rolUsuario];
+    next();
+});
+
+// Bloquea con 403 si el rol actual no está permitido en la ruta
+function requerirRoles(...rolesPermitidos) {
+    return (req, res, next) => {
+        if (!rolesPermitidos.includes(req.rolUsuario)) {
+            return res.status(403).json({
+                error: `Acceso denegado (403): el rol '${req.rolUsuario}' no tiene permiso para esta acción.`
+            });
+        }
+        next();
+    };
+}
+
+function headersConRol(extraHeaders = {}) {
+    return {
+        'Content-Type': 'application/json',
+        'x-rol-usuario': obtenerRolActual(),
+        ...extraHeaders
+    };
+}
+
+if (selectorRol) {
+    actualizarEtiquetaRol();
+    selectorRol.addEventListener('change', () => {
+        actualizarEtiquetaRol();
+        if (typeof cargarTodosLosPaneles === 'function') {
+            cargarTodosLosPaneles();
+        } else if (typeof cargarBitacora === 'function') {
+            cargarBitacora();
+        }
+    });
+}
+
 const btnRefrescarBitacora = document.getElementById('btnRefrescarBitacora');
 if (btnRefrescarBitacora) {
     btnRefrescarBitacora.addEventListener('click', cargarBitacora);
 }
 
-
         aplicarPermisosPorRol();
         cargarTodosLosPaneles();
         cargarBitacora();
-    </script>
 
+    </script>
 </body>
 </html>
